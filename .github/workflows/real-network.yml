@@ -1,0 +1,62 @@
+name: Real network
+# Clones cli/cli, pulls images and downloads Node through a proxy that cuts every ~2 MB.
+# It depends on GitHub, Docker Hub and nodejs.org and takes 20-40 minutes, so it runs weekly
+# and on demand instead of gating every push.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-network:
+    # real GitHub, real Docker Hub, real nodejs.org — through a proxy that cuts every connection
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go build -o /usr/local/bin/sabr ./cmd/sabr && sabr version
+      - name: start a connection that drops every ~2 MB
+        run: |
+          nohup sabr chaos --listen 127.0.0.1:8899 --cut 2MB > chaos.log 2>&1 &
+          sleep 1
+      - name: plain git clone through it fails
+        run: |
+          if timeout 300 git -c http.proxy=http://127.0.0.1:8899 clone -q https://github.com/cli/cli plain; then
+            echo "::error::plain git survived the flaky proxy; the test proves nothing"; exit 1
+          fi
+          echo "plain git failed as expected"
+      - name: sabr clone through it succeeds
+        env:
+          HTTPS_PROXY: http://127.0.0.1:8899
+        run: |
+          sabr clone https://github.com/cli/cli viasabr
+          cd viasabr
+          test -z "$(git status --porcelain)"
+          want=$(git ls-remote https://github.com/cli/cli refs/heads/trunk | cut -f1)
+          test "$(git rev-parse HEAD)" = "$want"
+          test "$(git rev-list --count HEAD)" -gt 5000
+          git tag | grep -q '^v2\.'
+          git log -p -1 --stat > /dev/null   # old versions arrive on demand
+      - name: sabr docker pull through it, then docker load and run
+        env:
+          HTTPS_PROXY: http://127.0.0.1:8899
+        run: |
+          sabr docker pull python:3.12-slim --load
+          docker run --rm python:3.12-slim python -c "print('python from a resumed pull')"
+          sabr docker pull alpine:3.20 --platform linux/arm64 -o alpine-arm64.tar
+          tar tf alpine-arm64.tar | grep -q index.json
+      - name: sabr get through it, verified against nodejs.org SHASUMS
+        env:
+          HTTPS_PROXY: http://127.0.0.1:8899
+        run: |
+          v=v24.21.0
+          curl -fsSL https://nodejs.org/dist/$v/SHASUMS256.txt -o sums
+          sum=$(grep " node-$v-linux-x64.tar.xz\$" sums | cut -d' ' -f1)
+          sabr get https://nodejs.org/dist/$v/node-$v-linux-x64.tar.xz --sha256 "$sum"
+      - name: proxy log
+        if: always()
+        run: tail -n 5 chaos.log; grep -c "cut " chaos.log || true
