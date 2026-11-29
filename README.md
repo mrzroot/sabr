@@ -160,8 +160,8 @@ over when the server says the file changed, and verifies `--sha256`.
 | `kill -9` mid-clone, then the same command resumes and finishes | e2e |
 | `sabr pull` brings new commits through the bad link; fast-forward | e2e |
 | Missing repositories fail fast instead of retrying forever | e2e |
-| Real GitHub (`cli/cli`, 12 000+ commits) through a 2 MB-cut proxy: plain git fails, sabr matches `ls-remote` | CI `real-network` job |
-| Real Docker Hub `python:3.12-slim` through the same proxy, `docker load`, `docker run` | CI `real-network` job |
+| Real GitHub (`cli/cli`, 12 000+ commits) through a 2 MB-cut proxy: plain git fails, sabr matches `ls-remote` | weekly `Real network` workflow |
+| Real Docker Hub `python:3.12-slim` through the same proxy, `docker load`, `docker run` | weekly `Real network` workflow |
 | `--platform linux/arm64` from a multi-arch index | CI |
 | `sabr get` of a Node.js tarball through the proxy, verified against nodejs.org SHASUMS | CI |
 | Resume across processes, changed-file restart, stall detection, 404 / checksum are fatal | unit tests |
