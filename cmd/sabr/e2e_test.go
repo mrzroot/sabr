@@ -309,3 +309,58 @@ func TestMissingRepositoryFailsFast(t *testing.T) {
 		t.Fatal("missing repo should fail fast")
 	}
 }
+
+// makeMergeRepo builds pull-request style history: topic branches forked from older commits of main and merged
+// back with --no-ff, so history is wide like a real project's and depth counts generations, not commits.
+func makeMergeRepo(t *testing.T, root string, topics int) string {
+	t.Helper()
+	src := filepath.Join(root, "src.git")
+	work := filepath.Join(root, "work")
+	os.MkdirAll(work, 0o755)
+	git(t, work, "init", "-q", "-b", "main")
+	git(t, work, "commit", "-q", "--allow-empty", "-m", "root")
+	rng := rand.New(rand.NewSource(7))
+	for i := 0; i < topics; i++ {
+		topic := fmt.Sprintf("t%d", i)
+		git(t, work, "checkout", "-q", "-b", topic, fmt.Sprintf("main~%d", min(i, i%4*2)))
+		for j := 0; j < 3; j++ {
+			b := make([]byte, 4000)
+			rng.Read(b)
+			os.WriteFile(filepath.Join(work, fmt.Sprintf("%s-%d.bin", topic, j)), b, 0o644)
+			git(t, work, "add", "-A")
+			git(t, work, "commit", "-q", "-m", fmt.Sprintf("%s %d", topic, j))
+		}
+		git(t, work, "checkout", "-q", "main")
+		git(t, work, "merge", "-q", "--no-ff", "-m", "merge "+topic, topic)
+	}
+	git(t, root, "clone", "-q", "--bare", work, src)
+	git(t, src, "config", "uploadpack.allowFilter", "true")
+	git(t, src, "config", "uploadpack.allowAnySHA1InWant", "true")
+	return src
+}
+
+// History arrives in steps of absolute --depth. Through drops and with a tiny step, a depth-limited clone of
+// merge-heavy history must hold exactly what a one-shot `git clone --depth` gives, and a full clone all of it.
+func TestHistoryStepsMatchOneShotDepth(t *testing.T) {
+	root := t.TempDir()
+	src := makeMergeRepo(t, root, 40)
+	d := daemon(t, root)
+	addr, _ := flaky(t, d, 30<<10, 0)
+	url := "git://" + addr + "/src.git"
+
+	shallow := filepath.Join(root, "shallow")
+	if log, err := sabr(5*time.Minute, "clone", "--depth", "12", "--step", "1", url, shallow); err != nil {
+		t.Fatalf("%v\n%s", err, log)
+	}
+	oneshot := filepath.Join(root, "oneshot.git")
+	git(t, root, "clone", "-q", "--bare", "--depth", "12", "git://"+d+"/src.git", oneshot)
+	if a, b := git(t, oneshot, "rev-list", "main"), git(t, shallow, "rev-list", "HEAD"); a != b {
+		t.Fatalf("--depth 12 in steps differs from a one-shot clone:\n%s\nwant:\n%s", b, a)
+	}
+
+	full := filepath.Join(root, "full")
+	if log, err := sabr(5*time.Minute, "clone", "--step", "1", url, full); err != nil {
+		t.Fatalf("%v\n%s", err, log)
+	}
+	sameTree(t, src, full)
+}

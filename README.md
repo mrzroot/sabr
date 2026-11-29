@@ -108,8 +108,9 @@ That exact experiment runs in CI on every push against real GitHub, Docker Hub a
 **git clone** becomes four resumable phases, all done by your own `git` (2.29+ for the batching):
 
 1. **Latest commit.** A shallow, *blobless* fetch: one commit and its folder listing, no file contents.
-2. **History, newest first, in growing steps.** `git fetch --deepen=N --filter=blob:none`. Each
-   finished step is saved for good. After a success the step doubles; after a drop it halves, so the
+2. **History, newest first, in growing steps.** `git fetch --depth=N --filter=blob:none` with an
+   absolute depth that grows each step (`--deepen` makes GitHub re-send commits it already sent on
+   merge-heavy history). Each finished step is saved for good. After a success the step doubles; after a drop it halves, so the
    step size settles at what your connection can actually deliver between drops (like TCP's window).
 3. **Files of the latest commit, in batches.** sabr lists the missing blobs and fetches them by id
    (`git fetch --stdin` with `noop` negotiation, the same request git's own lazy fetch makes). Batches

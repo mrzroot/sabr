@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `sabr clone`: history steps ask for an absolute `--depth` instead of `--deepen`. On merge-heavy
+  repositories GitHub answered each relative deepen by re-sending ~2 MB of commits the client already
+  had, so through a connection that drops every 2 MB most steps were cut. cli/cli's full history now
+  arrives as about 11 MB in under 20 steps.
+
 ## 0.1.0 (2026-10-16)
 
 First release.
