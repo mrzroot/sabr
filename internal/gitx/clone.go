@@ -48,7 +48,7 @@ type State struct {
 	Filter    bool      `json:"filter"` // server + git support partial clone
 	Step      int       `json:"step"`
 	Batch     int       `json:"batch"`
-	Have      int       `json:"have"` // commits of history fetched so far (when a depth limit is set)
+	Have      int       `json:"have"` // history depth fetched so far, in generations from the tip
 	Steps     int       `json:"steps"`
 	Failures  int       `json:"failures"`
 	Received  int64     `json:"received"`
@@ -342,7 +342,9 @@ func (c *cloner) history(ctx context.Context) error {
 			step = c.st.Depth - c.st.Have
 		}
 		before := shallowSet(c.g.Dir)
-		r, err := c.g.Run(ctx, nil, c.fetchArgs("--no-tags", fmt.Sprintf("--deepen=%d", step), "origin", c.refspec())...)
+		// Absolute --depth, not --deepen: on merge-heavy history (cli/cli) GitHub answers a relative deepen
+		// by re-marking commits we already have as shallow and sending them again, ~2 MB even for one step.
+		r, err := c.g.Run(ctx, nil, c.fetchArgs("--no-tags", fmt.Sprintf("--depth=%d", c.st.Have+step), "origin", c.refspec())...)
 		c.noteFetch(r)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -361,7 +363,7 @@ func (c *cloner) history(ctx context.Context) error {
 				return fmt.Errorf("history: gave up after %d attempts: %w", fails, err)
 			}
 			d := c.o.Retry.Delay(fails)
-			c.u.Warn("step of %d commits failed (%s); next try %d commits in %s", step, oneLine(err), c.st.Step, ui.Dur(d))
+			c.u.Warn("step of %d generations failed (%s); next try %d in %s", step, oneLine(err), c.st.Step, ui.Dur(d))
 			if err := sleep(ctx, d); err != nil {
 				return err
 			}
@@ -373,7 +375,7 @@ func (c *cloner) history(ctx context.Context) error {
 		after := shallowSet(c.g.Dir)
 		c.u.Done()
 		if c.shallow() {
-			c.u.Info("+%d commits (%d so far)", step, c.st.Have)
+			c.u.Info("history %d generations deep (+%d)", c.st.Have, step)
 		} else {
 			c.u.OK("full history fetched (%d steps)", c.st.Steps)
 		}
