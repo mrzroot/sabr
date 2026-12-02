@@ -12,9 +12,14 @@
     'install.fine': 'خود نصب‌کننده هم قابل‌ادامه است و SHA-256 را بررسی می‌کند. یک فایل اجرایی تکی که فقط برای clone به git نیاز دارد.',
     'race.title': 'مسابقه روی یک لینک خراب',
     'race.sub': 'شبیه‌سازی تعاملی رفتار هر ابزار روی اتصالی که مدام قطع می‌شود. اجرای واقعی با اعداد واقعی پایین‌تر آمده است.',
-    'race.badge': 'شبیه‌سازی', 'race.what': 'چه چیزی', 'race.drop': 'قطع اتصال هر', 'race.speed': 'سرعت', 'race.go': 'شروع', 'race.again': 'دوباره',
-    'race.o1': 'مخزن cli/cli (حدود ۸۰ مگابایت)', 'race.o2': 'مخزن react (حدود ۳۵۰ مگابایت)', 'race.o3': 'لایهٔ داکر ۶۰۰ مگابایتی', 'race.o4': 'کرنل لینوکس (حدود ۵ گیگابایت)',
+    'race.badge': 'شبیه‌سازی', 'race.what': 'چه چیزی', 'race.drop': 'قطع اتصال هر', 'race.speed': 'سرعت', 'race.go': 'شروع', 'race.again': 'شروع دوباره',
+    'race.pause': 'مکث', 'race.resume': 'ادامه',
+    'race.o1': 'مخزن cli/cli (حدود ۸۰ مگابایت)', 'race.o2': 'مخزن react (حدود ۳۵۰ مگابایت)', 'race.o3': 'یک مخزن گیت ۶۰۰ مگابایتی', 'race.o4': 'کرنل لینوکس (حدود ۵ گیگابایت)',
     'race.note': 'زمان سریع‌تر از واقعیت نمایش داده می‌شود و رفتار ابزارها ساده شده است: git بعد از هر قطعی بستهٔ pack را از صفر شروع می‌کند، اما sabr فقط همان قدمی را که در جریان بود از دست می‌دهد، با تأخیر فزاینده دوباره تلاش می‌کند و قدم را نصف می‌کند.',
+    'journey.title': 'ایستگاه‌های کاروان', 'journey.saved': 'ذخیره شده',
+    'journey.note': 'اگر اتصال قطع شود، کاروان به آخرین نقطهٔ ذخیره‌شده برمی‌گردد.',
+    'journey.idle': 'آمادهٔ حرکت', 'journey.run': 'دریافت بخش بعدی', 'journey.retry': 'اتصال قطع شد، در انتظار تلاش دوباره',
+    'journey.paused': 'شبیه‌سازی متوقف شده', 'journey.done': 'دریافت کامل شد',
     'st.run': 'در حال اجرا', 'st.fail': 'شکست', 'st.done': 'تمام', 'st.retry': 'تلاش دوباره',
     'info.attempt': 'تلاش {a} · {w} هدر رفته', 'info.gave': '{a} تلاش · {w} هدر رفته', 'info.sabr': '{d} قطعی · {s} قدم', 'info.time': 'زمان شبیه‌سازی‌شده {t}',
     'how.title': 'sabr clone چطور کار می‌کند',
@@ -37,7 +42,9 @@
   var EN = {};
   $$('[data-i18n]').forEach(function (el) { EN[el.dataset.i18n] = el.textContent; });
   $$('[data-i18n-html]').forEach(function (el) { EN[el.dataset.i18nHtml] = el.innerHTML; });
-  Object.assign(EN, { copied: 'Copied ✓', 'race.again': 'Again', 'st.run': 'running', 'st.fail': 'failed', 'st.done': 'done', 'st.retry': 'retrying',
+  Object.assign(EN, { copied: 'Copied ✓', 'race.again': 'Restart', 'race.resume': 'Resume', 'st.run': 'running', 'st.fail': 'failed', 'st.done': 'done', 'st.retry': 'retrying',
+    'journey.run': 'Downloading the next step', 'journey.retry': 'Connection lost, waiting to retry',
+    'journey.paused': 'Simulation paused', 'journey.done': 'Download complete',
     'info.attempt': 'attempt {a} · {w} wasted', 'info.gave': '{a} attempts · {w} wasted', 'info.sabr': '{d} drops survived · {s} steps', 'info.time': 'simulated time {t}' });
   function lang() { return root.lang === 'fa' ? 'fa' : 'en'; }
   function t(k) { var d = lang() === 'fa' ? FA : EN; return d[k] != null ? d[k] : (EN[k] || k); }
@@ -45,9 +52,23 @@
     $$('[data-i18n]').forEach(function (el) { el.textContent = t(el.dataset.i18n); });
     $$('[data-i18n-html]').forEach(function (el) { el.innerHTML = t(el.dataset.i18nHtml); });
     document.title = lang() === 'fa' ? 'صبر (sabr) · دانلودی که هیچ‌وقت از صفر شروع نمی‌شود' : 'sabr · downloads that never start over';
+    $('.nav').setAttribute('aria-label', lang() === 'fa' ? 'بخش‌ها' : 'Sections');
+    $('#portfolio-link').href = 'https://mrzroot.github.io/?lang=' + lang();
     labels(); paint();
   }
-  $('#lang').onclick = function () { var fa = lang() !== 'fa'; root.lang = fa ? 'fa' : 'en'; root.dir = fa ? 'rtl' : 'ltr'; localStorage.setItem('sabr-lang', root.lang); applyLang(); };
+  function setLanguage(value) {
+    root.lang = value;
+    root.dir = value === 'fa' ? 'rtl' : 'ltr';
+    applyLang();
+  }
+  $('#lang').onclick = function () {
+    var value = lang() === 'fa' ? 'en' : 'fa';
+    try { localStorage.setItem('mrz-lang', value); } catch (error) {}
+    var url = new URL(location.href);
+    url.searchParams.set('lang', value);
+    history.replaceState(history.state, '', url);
+    setLanguage(value);
+  };
 
   $$('.tabs button').forEach(function (b) { b.onclick = function () { $$('.tabs button').forEach(function (x) { x.setAttribute('aria-selected', x === b); }); $('#cmd').textContent = b.dataset.cmd; }; });
   if (/Win/.test(navigator.platform || navigator.userAgent)) $$('.tabs button')[1].click();
@@ -68,7 +89,35 @@
   ['drop', 'speed'].forEach(function (id) { $('#' + id).addEventListener('input', labels); });
   labels();
 
-  var sim = null, raf = 0;
+  var race = $('#race'), journey = $('#journey'), journeyStatus = $('#journey-status');
+  var trail = $('#journey-trail'), mark = $('#journey-mark'), traveller = $('#journey-traveller');
+  var savedAmount = $('#journey-saved'), startButton = $('#go'), pauseButton = $('#pause');
+  var reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  var sim = null, raf = 0, last = 0, paused = false, visible = true;
+  function running() {
+    return sim && (sim.sabr.state !== 'done' || sim.git.state === 'run' || sim.git.state === 'retry');
+  }
+  function schedule() {
+    var active = running() && !paused && visible && !document.hidden;
+    journey.dataset.playing = active ? 'true' : 'false';
+    if (!active) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      return;
+    }
+    if (!raf) {
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+  }
+  function frame(now) {
+    raf = 0;
+    var dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    step(dt * sim.k);
+    paint();
+    if (running()) raf = requestAnimationFrame(frame); else schedule();
+  }
   function log(lane, cls, text) {
     var el = $('#' + lane + '-log'), line = document.createElement('span');
     if (cls) line.className = cls; line.textContent = text + '\n'; el.appendChild(line);
@@ -77,9 +126,9 @@
   }
   function distance(D) { return D * (0.55 + Math.random() * 0.9); }
   function start() {
-    cancelAnimationFrame(raf);
     var S = +$('#what').value, D = +$('#drop').value, v = +$('#speed').value / 8; // MB per simulated second
     $('#git-log').textContent = ''; $('#sabr-log').textContent = ''; $('#sabr-ticks').innerHTML = '';
+    $('#git-ghost').style.width = '0%';
     // aim for sabr to finish in ~14 s of real time
     var est = S / v * 1.8 + (S / D) * 2;
     sim = { S: S, D: D, v: v, k: Math.max(1, est / 14), t: 0,
@@ -89,14 +138,9 @@
     log('git', '', 'Receiving objects…');
     log('sabr', '', '$ sabr clone https://example.com/big.git');
     log('sabr', '', '==> fetching in resumable steps');
-    $('#go').textContent = t('race.again');
-    var last = performance.now();
-    (function frame(now) {
-      var dt = Math.min(0.1, (now - last) / 1000); last = now;
-      step(dt * sim.k); paint();
-      if (sim.git.state !== 'run' && sim.git.state !== 'retry' && sim.sabr.state === 'done') return;
-      raf = requestAnimationFrame(frame);
-    })(last);
+    paused = false;
+    paint();
+    schedule();
   }
   function step(dt) {
     var s = sim; s.t += dt;
@@ -136,6 +180,9 @@
     }
   }
   function paint() {
+    setText(startButton, t(sim ? 'race.again' : 'race.go'));
+    setText(pauseButton, t(paused ? 'race.resume' : 'race.pause'));
+    pauseButton.disabled = !running();
     if (!sim) { $('#git-state').textContent = ''; $('#sabr-state').textContent = ''; return; }
     var s = sim, g = s.git, b = s.sabr;
     var gp = g.p / s.S * 100, bp = (b.done + b.inStep) / s.S * 100;
@@ -146,10 +193,34 @@
     var bs = $('#sabr-state'); bs.className = 'state ' + (b.state === 'retry' ? 'run' : b.state); bs.textContent = t('st.' + b.state);
     $('#git-info').textContent = (g.state === 'fail' ? t('info.gave') : t('info.attempt')).replace('{a}', g.attempt).replace('{w}', mb(g.wasted));
     $('#sabr-info').textContent = t('info.sabr').replace('{d}', b.drops).replace('{s}', b.steps) + ' · ' + t('info.time').replace('{t}', dur(s.t));
+    var checkpoint = 30 + b.done / s.S * 540;
+    var position = reducedMotion.matches ? checkpoint : 30 + bp / 100 * 540;
+    trail.setAttribute('x2', checkpoint);
+    mark.setAttribute('cx', checkpoint);
+    traveller.setAttribute('x', position - 22);
+    var phase = paused && b.state !== 'done' ? 'paused' : b.state;
+    if (journey.dataset.phase !== phase) journey.dataset.phase = phase;
+    setText(journeyStatus, t('journey.' + phase));
+    setText(savedAmount, b.done === 0 ? '0 MB' : mb(b.done));
   }
-  $('#go').onclick = start;
+  function setText(element, value) {
+    if (element.textContent !== value) element.textContent = value;
+  }
+  startButton.onclick = start;
+  pauseButton.onclick = function () {
+    paused = !paused;
+    paint();
+    schedule();
+  };
   $('#what').onchange = start; $('#drop').onchange = start; $('#speed').onchange = start;
-  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (e) { if (e[0].isIntersecting && !sim) { start(); io.disconnect(); } }, { threshold: .3 }) : null;
-  if (io) io.observe($('#race')); else start();
-  if (lang() === 'fa') applyLang();
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      visible = entries[0].isIntersecting;
+      if (visible && !sim && !reducedMotion.matches) start();
+      schedule();
+    }).observe(race);
+  }
+  document.addEventListener('visibilitychange', schedule);
+  reducedMotion.addEventListener('change', paint);
+  applyLang();
 })();
