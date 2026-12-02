@@ -13,8 +13,25 @@
 <meta name="theme-color" content="#130e2a" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fff3e8" media="(prefers-color-scheme: light)">
 <script>
-(function(){var m0='system';try{m0=localStorage.getItem('mrz-theme')||'system'}catch(e){}if(m0!=='light'&&m0!=='dark')m0='system';var t=m0==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m0;document.documentElement.dataset.theme=t;document.documentElement.setAttribute('data-theme-mode',m0);document.documentElement.style.colorScheme=t;
-var l=localStorage.getItem('sabr-lang')||'fa';if(l==='fa'){document.documentElement.lang='fa';document.documentElement.dir='rtl';}})();
+(function () {
+  var root = document.documentElement;
+  var mode = 'system';
+  var requested = new URLSearchParams(location.search).get('lang');
+  function supported(value) { return value === 'fa' || value === 'en'; }
+  try {
+    mode = localStorage.getItem('mrz-theme');
+    if (!supported(requested)) requested = localStorage.getItem('mrz-lang');
+    if (!supported(requested)) requested = localStorage.getItem('sabr-lang');
+  } catch (error) {}
+  if (!supported(requested)) requested = /^fa(?:-|$)/i.test(navigator.language) ? 'fa' : 'en';
+  if (mode !== 'light' && mode !== 'dark') mode = 'system';
+  var theme = mode === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : mode;
+  root.dataset.theme = theme;
+  root.dataset.themeMode = mode;
+  root.style.colorScheme = theme;
+  root.lang = requested;
+  root.dir = requested === 'fa' ? 'rtl' : 'ltr';
+})();
 </script>
 <link rel="stylesheet" href="identity.css"><style>/*mrz-theme-badge*/[data-theme-toggle]{position:relative}
 html[data-theme-mode=system] [data-theme-toggle]::after{content:"A";position:absolute;inset-inline-end:-3px;bottom:-3px;min-width:13px;height:13px;padding:0 2px;box-sizing:border-box;border-radius:7px;font:700 8px/13px system-ui,sans-serif;letter-spacing:0;text-align:center;background:#14181f;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.55);pointer-events:none}
@@ -22,7 +39,7 @@ html[data-theme=dark][data-theme-mode=system] [data-theme-toggle]::after{backgro
 <link rel="stylesheet" href="mx.css">
 <style id="mx-tokens">:root{--mx-acc:var(--accent);--mx-acc-t:#9a3412;--mx-on-acc:#fff;--mx-fg:var(--ink);--mx-mut:var(--muted);--mx-card:var(--card-solid);--mx-line:var(--line);--mx-mono:var(--mono);--mx-r:var(--r)}html[data-theme=dark]{--mx-acc-t:var(--accent)}@media (prefers-color-scheme:dark){html:not([data-theme]){--mx-acc-t:var(--accent)}}.mx-sec>h2{font-family:Marcellus,serif;font-weight:400}</style>
 <link rel="stylesheet" href="portfolio-reframe.css">
-<link rel="stylesheet" href="/assets/studio-mark.css"><script defer src="motion.js"></script></head>
+<script defer src="motion.js"></script></head>
 <body>
 <div class="sky" aria-hidden="true"><div class="stars"></div><svg class="dunes" viewBox="0 0 1440 320" preserveAspectRatio="none"><path class="d1" d="M0 220c180-60 360-80 560-40s380 70 560 20 260-60 320-50v170H0z"/><path class="d2" d="M0 260c200-30 420-40 640-10s420 40 580 10 200-20 220-20v80H0z"/></svg></div>
 <a class="skip" href="#race" data-i18n="skip">Skip to the demo</a>
@@ -85,13 +102,42 @@ html[data-theme=dark][data-theme-mode=system] [data-theme-toggle]::after{backgro
       <select id="what">
         <option value="80" data-i18n="race.o1">cli/cli repo (~80 MB)</option>
         <option value="350" data-i18n="race.o2">react repo (~350 MB)</option>
-        <option value="600" data-i18n="race.o3">a 600 MB Docker layer</option>
+        <option value="600" data-i18n="race.o3">a 600 MB Git repository</option>
         <option value="5000" data-i18n="race.o4">linux kernel (~5 GB)</option>
       </select></label>
-    <label><span data-i18n="race.drop">Connection drops every</span> <output id="dropv">20 MB</output><input type="range" id="drop" min="1" max="200" value="20"></label>
-    <label><span data-i18n="race.speed">Speed</span> <output id="speedv">4 Mbit/s</output><input type="range" id="speed" min="1" max="100" value="4"></label>
-    <button type="button" class="btn" id="go" data-i18n="race.go">Start</button>
+    <label><span data-i18n="race.drop">Connection drops every</span> <output id="dropv" dir="ltr">20 MB</output><input type="range" id="drop" min="1" max="200" value="20"></label>
+    <label><span data-i18n="race.speed">Speed</span> <output id="speedv" dir="ltr">4 Mbit/s</output><input type="range" id="speed" min="1" max="100" value="4"></label>
+    <div class="race-actions">
+      <button type="button" class="btn" id="go" data-i18n="race.go">Start</button>
+      <button type="button" class="btn race-pause" id="pause" data-i18n="race.pause" disabled>Pause</button>
+    </div>
   </div>
+  <figure class="journey" id="journey" data-phase="idle" data-playing="false">
+    <figcaption class="journey-caption">
+      <span class="journey-label" data-i18n="journey.title">The caravan's checkpoints</span>
+      <span id="journey-status" role="status" data-i18n="journey.idle">Ready to depart</span>
+    </figcaption>
+    <svg class="journey-landscape" viewBox="0 0 600 126" aria-hidden="true">
+      <circle class="journey-sun" cx="497" cy="39" r="23" />
+      <path class="journey-dune journey-dune-far" d="M0 82Q79 74 156 39T316 52Q397 82 451 71T600 63V126H0Z" />
+      <path class="journey-dune journey-dune-near" d="M0 111Q107 59 223 78T367 83Q468 63 600 99V126H0Z" />
+      <line class="journey-route" x1="30" y1="97" x2="570" y2="97" />
+      <line class="journey-trail" id="journey-trail" x1="30" y1="97" x2="30" y2="97" />
+      <circle class="journey-origin" cx="30" cy="97" r="3" />
+      <path class="journey-finish" d="M570 97V69l16 5-16 5" />
+      <circle class="journey-mark" id="journey-mark" cx="30" cy="97" r="4" />
+      <svg id="journey-traveller" x="8" y="50" width="44" height="44" viewBox="0 0 48 48">
+        <path class="journey-camel" d="M4 27q6-1 8-7l2-5c1-3 4-3 6 1l2 4c4-1 7 0 11 2l4-13 3-4 5 2 1 4-5 1-2 15-5 5H14l-6-3-4 2Z" />
+        <path class="journey-load" d="M17 18h10l1 7H16Z" />
+        <path class="journey-leg" d="m12 28 2 10-4 5m13-13v8l3 5" />
+        <path class="journey-leg journey-leg-near" d="m17 29 1 8-1 6m15-14 1 8 4 6" />
+      </svg>
+    </svg>
+    <div class="journey-details">
+      <span><b id="journey-saved" dir="ltr">0 MB</b> <span data-i18n="journey.saved">saved</span></span>
+      <span data-i18n="journey.note">If the link drops, the caravan returns to the last saved point.</span>
+    </div>
+  </figure>
   <div class="lanes">
     <div class="lane git">
       <div class="lane-head"><b>git clone</b><span id="git-state" class="state"></span></div>
@@ -172,7 +218,7 @@ fatal: fetch-pack: invalid index-pack output</span>              <span class="c"
 </main>
 <footer class="foot">
   <span>sabr 0.1.0 · MIT · <a href="https://github.com/mrzroot">Mohammadreza Zare (M-R-Z)</a></span>
-  <span><a href="https://github.com/mrzroot/sabr">GitHub</a> · <a href="https://github.com/mrzroot/sabr/blob/main/README.fa.md">README فارسی</a> · <a href="https://mrzroot.github.io/">mrzroot.github.io</a></span>
+  <span><a href="https://github.com/mrzroot/sabr">GitHub</a> · <a href="https://github.com/mrzroot/sabr/blob/main/README.fa.md">README فارسی</a> · <a href="https://mrzroot.github.io/" id="portfolio-link">mrzroot.github.io</a></span>
 </footer>
 <script src="site.js"></script>
 <script src="fx.js" defer></script><script>/*mrz-theme-toggle v2*/(function(){if(window.__mrzTheme)return;window.__mrzTheme=1;
